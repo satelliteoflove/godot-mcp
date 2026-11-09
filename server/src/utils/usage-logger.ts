@@ -17,6 +17,13 @@ interface UsageEntry {
   response_bytes: number;
   error_type?: string;
   error_code?: string;
+  image_count?: number;
+  image_tokens_est?: number;
+}
+
+export interface ImageStats {
+  count: number;
+  tokensEst: number;
 }
 
 function isEnabled(): boolean {
@@ -67,7 +74,8 @@ export function logToolUsage(
   durationMs: number,
   responseBytes: number,
   errorType?: string,
-  errorCode?: string
+  errorCode?: string,
+  images?: ImageStats
 ): void {
   if (!isEnabled()) return;
 
@@ -92,7 +100,52 @@ export function logToolUsage(
     entry.error_code = errorCode;
   }
 
+  if (images && images.count > 0) {
+    entry.image_count = images.count;
+    entry.image_tokens_est = images.tokensEst;
+  }
+
   writeEntry(entry);
+}
+
+// Claude's published vision cost model (4.7+ models): one token per 28x28
+// patch, with images scaled down to fit a 2576px long edge and 4784 tokens.
+// Other clients' models will differ; this is a rough guide to context cost.
+const PATCH_PX = 28;
+const MAX_LONG_EDGE_PX = 2576;
+const MAX_IMAGE_TOKENS = 4784;
+
+export function estimateImageTokens(width: number, height: number): number {
+  const scale = Math.min(1, MAX_LONG_EDGE_PX / Math.max(width, height));
+  const w = Math.round(width * scale);
+  const h = Math.round(height * scale);
+  return Math.min(Math.ceil(w / PATCH_PX) * Math.ceil(h / PATCH_PX), MAX_IMAGE_TOKENS);
+}
+
+// Width and height from a base64 PNG's IHDR chunk, without decoding the image.
+function pngDimensions(base64: string): { width: number; height: number } | undefined {
+  const header = Buffer.from(base64.slice(0, 44), 'base64');
+  if (header.length < 24 || header.readUInt32BE(0) !== 0x89504e47) return undefined;
+  return { width: header.readUInt32BE(16), height: header.readUInt32BE(20) };
+}
+
+/**
+ * Count the image blocks in a tool result and estimate their context cost.
+ * Returns undefined when the result has no images.
+ */
+export function measureImages(result: unknown): ImageStats | undefined {
+  const blocks = Array.isArray(result) ? result : [result];
+  let count = 0;
+  let tokensEst = 0;
+  for (const block of blocks) {
+    if (typeof block !== 'object' || block === null) continue;
+    const { type, data } = block as { type?: unknown; data?: unknown };
+    if (type !== 'image' || typeof data !== 'string') continue;
+    count++;
+    const dims = pngDimensions(data);
+    if (dims) tokensEst += estimateImageTokens(dims.width, dims.height);
+  }
+  return count > 0 ? { count, tokensEst } : undefined;
 }
 
 function isZodError(err: unknown): boolean {

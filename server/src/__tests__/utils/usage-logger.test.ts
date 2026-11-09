@@ -2,7 +2,13 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { logToolUsage, categorizeError, extractErrorCode } from '../../utils/usage-logger.js';
+import {
+  logToolUsage,
+  categorizeError,
+  extractErrorCode,
+  estimateImageTokens,
+  measureImages,
+} from '../../utils/usage-logger.js';
 import {
   GodotCommandError,
   GodotConnectionError,
@@ -114,6 +120,85 @@ describe('usage-logger', () => {
 
       expect(lastEntry.error_type).toBe('command');
       expect(lastEntry.error_code).toBe('NOT_RUNNING');
+    });
+
+    it('writes image stats when the result had images', () => {
+      process.env.GODOT_MCP_USAGE_LOG = 'true';
+
+      logToolUsage('test_tool', { action: 'screenshot_game' }, true, 5, 900, undefined, undefined, {
+        count: 2,
+        tokensEst: 1254,
+      });
+
+      const content = fs.readFileSync(LOG_FILE, 'utf-8');
+      const lines = content.trim().split('\n');
+      const lastEntry = JSON.parse(lines[lines.length - 1]);
+
+      expect(lastEntry.image_count).toBe(2);
+      expect(lastEntry.image_tokens_est).toBe(1254);
+    });
+
+    it('omits image fields for results without images', () => {
+      process.env.GODOT_MCP_USAGE_LOG = 'true';
+
+      logToolUsage('test_tool', { action: 'digest' }, true, 5, 100);
+
+      const content = fs.readFileSync(LOG_FILE, 'utf-8');
+      const lines = content.trim().split('\n');
+      const lastEntry = JSON.parse(lines[lines.length - 1]);
+
+      expect(lastEntry).not.toHaveProperty('image_count');
+      expect(lastEntry).not.toHaveProperty('image_tokens_est');
+    });
+  });
+
+  describe('estimateImageTokens', () => {
+    it('counts 28px patches', () => {
+      expect(estimateImageTokens(900, 506)).toBe(627);
+      expect(estimateImageTokens(1920, 1080)).toBe(2691);
+    });
+
+    it('scales down past the long-edge limit and caps tokens', () => {
+      expect(estimateImageTokens(3840, 2160)).toBe(4784);
+    });
+  });
+
+  describe('measureImages', () => {
+    // Minimal PNG header: signature + IHDR length/type + width/height.
+    function pngBase64(width: number, height: number): string {
+      const buf = Buffer.alloc(33);
+      buf.writeUInt32BE(0x89504e47, 0);
+      buf.writeUInt32BE(0x0d0a1a0a, 4);
+      buf.writeUInt32BE(13, 8);
+      buf.write('IHDR', 12, 'ascii');
+      buf.writeUInt32BE(width, 16);
+      buf.writeUInt32BE(height, 20);
+      return buf.toString('base64');
+    }
+
+    it('returns undefined for results without images', () => {
+      expect(measureImages('ok')).toBeUndefined();
+      expect(measureImages({ type: 'text', text: 'hi' })).toBeUndefined();
+      expect(measureImages({ text: '{}', structuredContent: {} })).toBeUndefined();
+    });
+
+    it('measures a single image block', () => {
+      const result = { type: 'image', data: pngBase64(900, 506), mimeType: 'image/png' };
+      expect(measureImages(result)).toEqual({ count: 1, tokensEst: 627 });
+    });
+
+    it('sums images in a multi-content result and skips text', () => {
+      const result = [
+        { type: 'text', text: 'summary' },
+        { type: 'image', data: pngBase64(900, 506), mimeType: 'image/png' },
+        { type: 'image', data: pngBase64(640, 360), mimeType: 'image/png' },
+      ];
+      expect(measureImages(result)).toEqual({ count: 2, tokensEst: 627 + 299 });
+    });
+
+    it('counts images it cannot size without estimating them', () => {
+      const result = { type: 'image', data: Buffer.from('not a png').toString('base64'), mimeType: 'image/jpeg' };
+      expect(measureImages(result)).toEqual({ count: 1, tokensEst: 0 });
     });
   });
 });
