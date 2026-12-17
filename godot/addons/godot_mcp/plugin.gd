@@ -92,15 +92,23 @@ func _exit_tree() -> void:
 
 
 func _ensure_bind_settings() -> void:
-	if not ProjectSettings.has_setting(SETTING_BIND_MODE):
-		ProjectSettings.set_setting(SETTING_BIND_MODE, MCPEnums.BindMode.LOCALHOST)
-	if not ProjectSettings.has_setting(SETTING_CUSTOM_BIND_IP):
-		ProjectSettings.set_setting(SETTING_CUSTOM_BIND_IP, "")
-	if not ProjectSettings.has_setting(SETTING_PORT_OVERRIDE_ENABLED):
-		ProjectSettings.set_setting(SETTING_PORT_OVERRIDE_ENABLED, false)
-	if not ProjectSettings.has_setting(SETTING_PORT_OVERRIDE):
-		ProjectSettings.set_setting(SETTING_PORT_OVERRIDE, WebSocketServer.DEFAULT_PORT)
-	ProjectSettings.save()
+	# Save only when a default was actually added. An unconditional save rewrites
+	# project.godot on every editor start (and every headless --import that loads
+	# the plugin), which also re-stamps config/features with whichever Godot
+	# version opened the project last.
+	var defaults := {
+		SETTING_BIND_MODE: MCPEnums.BindMode.LOCALHOST,
+		SETTING_CUSTOM_BIND_IP: "",
+		SETTING_PORT_OVERRIDE_ENABLED: false,
+		SETTING_PORT_OVERRIDE: WebSocketServer.DEFAULT_PORT,
+	}
+	var added := false
+	for setting: String in defaults:
+		if not ProjectSettings.has_setting(setting):
+			ProjectSettings.set_setting(setting, defaults[setting])
+			added = true
+	if added:
+		ProjectSettings.save()
 
 
 func _setup_bind_ui() -> void:
