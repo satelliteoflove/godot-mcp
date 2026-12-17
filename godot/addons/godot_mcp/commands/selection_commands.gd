@@ -131,7 +131,27 @@ const MAIN_SCREEN_PATTERNS := {
 }
 
 
+# Godot 4.8 turned the main screens into docks. get_editor_main_screen() now
+# returns an empty LegacyMainScreenContainer, so the scan below finds nothing;
+# the visible dock is the current screen. 4.8 names the asset library dock
+# "Asset Store": report it as "AssetLib", the name older versions report.
+const MAIN_SCREEN_DOCKS := {
+	"2D": "2D",
+	"3D": "3D",
+	"Script": "Script",
+	"Game": "Game",
+	"Asset Store": "AssetLib",
+}
+
+
 func _get_current_main_screen() -> String:
+	# get_dock_by_name() exists from 4.8; call() keeps this parsing on 4.5-4.7.
+	if EditorInterface.has_method("get_dock_by_name"):
+		for dock_name: String in MAIN_SCREEN_DOCKS:
+			var dock: Control = EditorInterface.call("get_dock_by_name", dock_name)
+			if dock and dock.is_visible_in_tree():
+				return MAIN_SCREEN_DOCKS[dock_name]
+
 	var main_screen := EditorInterface.get_editor_main_screen()
 	if not main_screen:
 		return "unknown"
