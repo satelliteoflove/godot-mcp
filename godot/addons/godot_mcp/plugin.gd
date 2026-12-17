@@ -91,7 +91,7 @@ func _exit_tree() -> void:
 	MCPLog.info("Plugin disabled")
 
 
-func _ensure_bind_settings() -> void:
+static func _ensure_bind_settings() -> void:
 	# Save only when a default was actually added. An unconditional save rewrites
 	# project.godot on every editor start (and every headless --import that loads
 	# the plugin), which also re-stamps config/features with whichever Godot
