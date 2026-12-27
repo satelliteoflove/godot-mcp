@@ -1,5 +1,19 @@
 # Changelog
 
+## [4.4.0](https://github.com/satelliteoflove/godot-mcp/compare/godot-mcp-v4.3.0...godot-mcp-v4.4.0) (2026-12-27)
+
+
+### Features
+
+* choose the addon's port at editor launch with --mcp-port or GODOT_MCP_PORT ([#418](https://github.com/satelliteoflove/godot-mcp/issues/418)) ([0a06f6c](https://github.com/satelliteoflove/godot-mcp/commit/0a06f6c666e0205fbddc61f85d66c39c88488236))
+* log image count and estimated token cost in the usage log ([#426](https://github.com/satelliteoflove/godot-mcp/issues/426)) ([dd088c8](https://github.com/satelliteoflove/godot-mcp/commit/dd088c860aca9fb71fdff8d0daad2feef5ea427e))
+
+
+### Bug Fixes
+
+* detect the current main screen on Godot 4.8 ([#423](https://github.com/satelliteoflove/godot-mcp/issues/423)) ([04dc7ff](https://github.com/satelliteoflove/godot-mcp/commit/04dc7ffc2c9cae9edf38e810216271f210f3b428))
+* skip the startup ProjectSettings.save() when no default was added ([#422](https://github.com/satelliteoflove/godot-mcp/issues/422)) ([e99ba6d](https://github.com/satelliteoflove/godot-mcp/commit/e99ba6da6879ce9a83ca24e8542e5112d9e59bc8))
+
 ## [4.3.0](https://github.com/satelliteoflove/godot-mcp/compare/godot-mcp-v4.2.0...godot-mcp-v4.3.0) (2026-11-16)
 
 
