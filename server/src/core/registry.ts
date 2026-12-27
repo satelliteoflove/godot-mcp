@@ -13,7 +13,13 @@ import {
   GodotConnectionError,
   GodotTimeoutError,
 } from '../utils/errors.js';
-import { logToolUsage, categorizeError, extractErrorCode } from '../utils/usage-logger.js';
+import {
+  logToolUsage,
+  categorizeError,
+  extractErrorCode,
+  measureImages,
+  type ImageStats,
+} from '../utils/usage-logger.js';
 
 class ToolRegistry {
   private tools: Map<string, AnyToolDefinition> = new Map();
@@ -58,6 +64,7 @@ class ToolRegistry {
     let responseBytes = 0;
     let errorType: string | undefined;
     let errorCode: string | undefined;
+    let images: ImageStats | undefined;
 
     try {
       const validated = tool.schema.parse(args);
@@ -70,6 +77,7 @@ class ToolRegistry {
             ? result.text
             : JSON.stringify(result);
       responseBytes = Buffer.byteLength(responseText, 'utf-8');
+      images = measureImages(result);
       return result;
     } catch (error) {
       errorType = categorizeError(error);
@@ -87,7 +95,7 @@ class ToolRegistry {
       throw new Error(formatError(error));
     } finally {
       const durationMs = performance.now() - startTime;
-      logToolUsage(name, args, success, durationMs, responseBytes, errorType, errorCode);
+      logToolUsage(name, args, success, durationMs, responseBytes, errorType, errorCode, images);
     }
   }
 

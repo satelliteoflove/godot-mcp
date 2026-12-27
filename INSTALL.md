@@ -109,7 +109,7 @@ Or add to your Copilot CLI settings file (`~/.config/github-copilot/mcp.json`):
 |----------|---------|-------------|
 | `GODOT_HOST` | `127.0.0.1` | WebSocket host for the Godot addon. Auto-detected in WSL. |
 | `GODOT_PORT` | `6550` | WebSocket port for the Godot addon. |
-| `GODOT_MCP_USAGE_LOG` | on | Local usage telemetry: each tool call appends a JSON line (tool, action, success, duration) to `~/.godot-mcp/usage.log`. **Enabled by default** — set to `0` or `false` to disable. The log never leaves your machine. |
+| `GODOT_MCP_USAGE_LOG` | on | Local usage log: each tool call appends one JSON line to `~/.godot-mcp/usage.log`. See [Usage log](#usage-log) for exactly what's recorded. **Enabled by default** — set to `0` or `false` to disable. The log never leaves your machine. |
 | `GODOT_MCP_USAGE_LOG_MAX_SIZE` | `10485760` (10MB) | Size in bytes at which `usage.log` is rotated. |
 | `GODOT_MCP_VERBOSE` | off | Set to `1` to surface info/debug logs on stderr. Warnings and errors always print. |
 | `GODOT_MCP_READ_ONLY` | off | Set to `1` to register only the 12 observation tools — the agent can look but not touch. Same as `--read-only`. |
@@ -125,6 +125,25 @@ Example with environment variables:
 ```bash
 GODOT_HOST=192.168.1.100 GODOT_PORT=7000 npx -y @satelliteoflove/godot-mcp
 ```
+
+### Usage log
+
+The usage log is for answering questions like "which tools get used most" and "which ones fail more than they should." Each line records:
+
+| Field | Meaning |
+|-------|---------|
+| `ts` | When the call finished (ISO 8601, UTC) |
+| `mcp_version` | Server version |
+| `tool`, `action` | Which tool and action were called |
+| `success` | Whether the call succeeded |
+| `duration_ms` | How long it took |
+| `response_bytes` | Size of the response. Images count as their base64 size. |
+| `error_type` | On failure only: `validation`, `connection`, `timeout`, `command`, or `error` |
+| `error_code` | On failure only, when the addon supplied one: e.g. `NOT_RUNNING`, `TIMEOUT` |
+| `image_count` | Only on calls that returned images: how many |
+| `image_tokens_est` | Only on calls that returned images: their estimated context cost, using Claude's published vision formula (one token per 28×28 patch). Other models count differently, so treat it as a rough guide. |
+
+It does not record tool arguments, error messages, file or node paths, or anything from your project. It's never sent anywhere. Apart from its connection to the Godot editor, the server's only network request is fetching Godot documentation for `godot_docs`.
 
 ### Read-only mode
 
